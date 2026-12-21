@@ -4,7 +4,7 @@ import { n as slug } from "./names-CMJ8ziJe.js";
 import { c as sampleFromBytes, l as sha256Hex, r as readBundle, s as StorageError } from "./bundle-DvwLXzGy.js";
 //#region src/version.ts
 /** The package version, kept equal to package.json by a test (see docs/RELEASING.md). */
-var CORE_VERSION = "0.5.0";
+var CORE_VERSION = "0.7.0";
 //#endregion
 //#region src/kits/sampleInfo.ts
 /** A sample id: SHA-256 of the original file bytes, lower-case hex. */

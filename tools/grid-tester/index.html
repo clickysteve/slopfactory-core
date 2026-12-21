@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Grid controller tester</title>
+    <style>
+      :root { color-scheme: dark; font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+      body { margin: 0; padding: 16px; background: #111; color: #ddd; }
+      h1 { font-size: 16px; margin: 0 0 8px; }
+      button { font: inherit; background: #222; color: #eee; border: 1px solid #555; padding: 4px 10px; margin: 0 4px 4px 0; cursor: pointer; }
+      button:hover { border-color: #aaa; }
+      button.on { background: #eee; color: #111; }
+      #status { padding: 6px 8px; border: 1px solid #444; margin: 8px 0; }
+      #status.connected { border-color: #3c6; color: #6e8; }
+      #status.error { border-color: #c33; color: #f77; }
+      .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+      #surface { display: grid; grid-auto-rows: 36px; gap: 4px; }
+      #surface div { border: 1px solid #333; border-radius: 4px; background: #000; font-size: 9px; color: #888; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; user-select: none; cursor: pointer; }
+      #surface div.ctl { border-radius: 10px; }
+      #surface div.down { outline: 2px solid #fff; outline-offset: 1px; }
+      #log { width: 420px; height: 360px; overflow: auto; border: 1px solid #333; padding: 4px; white-space: pre; font-size: 12px; }
+      #ports { font-size: 12px; white-space: pre; color: #aaa; }
+      fieldset { border: 1px solid #333; margin: 8px 0; }
+      legend { color: #999; }
+    </style>
+  </head>
+  <body>
+    <h1>Grid controller tester <small>(@slopfactory/core/grid-controller)</small></h1>
+    <p>
+      Plug in a supported controller (any Launchpad, or a LinnStrument 128 or 200), click Connect
+      and allow MIDI with SysEx. Close other software that drives the device (a DAW, Novation
+      Components, the LinnStrument editor) first.
+      Hardware checklist: <code>docs/GRID-CONTROLLERS.md</code>, section 15.
+    </p>
+    <label>Profile <select id="profile"><option value="">Any supported device</option></select></label>
+    <button id="connect">Connect</button>
+    <button id="close">Close (hand the device back)</button>
+    <label><input type="checkbox" id="motion" /> log pressure and position</label>
+    <div id="status">not connected</div>
+
+    <fieldset>
+      <legend>Pad mode (what pressing does)</legend>
+      <button data-mode="echo" class="on">Echo (light while held)</button>
+      <button data-mode="paint">Paint (cycle colours)</button>
+      <button data-mode="none">Nothing</button>
+    </fieldset>
+    <fieldset>
+      <legend>LED tests</legend>
+      <button id="corners">Orientation: corners</button>
+      <button id="rows">Rows / columns</button>
+      <button id="rainbow">Rainbow</button>
+      <button id="white">All white</button>
+      <button id="controls">Controls + logo / side LED</button>
+      <button id="levels">7-bit levels</button>
+      <button id="chase">Chase (refresh rate)</button>
+      <button id="clear">Clear</button>
+    </fieldset>
+    <fieldset>
+      <legend>Extras (raw messages)</legend>
+      <button id="scroll">Scroll text (Launchpad MK3 models)</button>
+      <button id="inquiry">Device inquiry (firmware)</button>
+      <button id="redraw">Redraw</button>
+    </fieldset>
+
+    <div class="row">
+      <div>
+        <div id="surface"></div>
+        <p>Click an on-screen pad to light it on the device. Origin: x from the left, y from the top.</p>
+      </div>
+      <div>
+        <div id="log"></div>
+        <div id="ports"></div>
+      </div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
