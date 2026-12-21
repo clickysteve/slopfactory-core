@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.7.0
+
+* **Grid controllers: every Launchpad and the LinnStrument** (`docs/GRID-CONTROLLERS.md`,
+  sections 9 to 14). New profiles, all in `GRID_DEVICES`:
+  * `launchpadX`, `launchpadProMk3` (the full Pro [MK3] surface: shift, both side columns, Track
+    Select and the lower row, logo), `launchpadPro2015` (Standalone port, Programmer layout,
+    6-bit RGB, side LED), `launchpadMk2` (Session layout, 6-bit RGB), `launchpadLegacy` (the
+    original Launchpad, Launchpad S and Launchpad Mini MK1/MK2: X-Y layout, red/green LEDs).
+  * `linnstrument` (either size, asks the instrument which on firmware 2.4.0 and later, guards
+    against lighting the wrong cells until it knows), `linnstrument128`, `linnstrument200` and
+    `createLinnStrument(opts)`: User Firmware Mode, 16 or 25 x 8 cells plus the switch column,
+    release velocity, pressure and optional X (14-bit) / Y position, the ten LED colours.
+  * New events: `pressure` (polyphonic or channel) and `position`; `releaseVelocity` on pad
+    releases. Controls may have a `depth` (a second row on an edge). `gridSurfaceLayout(device)`
+    places every pad and control on one rectangle; the hardware tester uses it and lets you pick
+    the profile.
+  * Profiles may implement `reset()` (stateful parsers) and `identify()` (a query whose reply
+    picks the model before the controller takes the device over).
+  * `createLaunchpadProfile` and `mk3PortMatcher` build the RGB Launchpads from a description;
+    `launchpadRgb63Messages` is the Pro (2015) / MK2 LED message.
+* **Breaking:** `GridEvent` now includes `GridPressureEvent` and `GridPositionEvent`. TypeScript
+  code that reads `e.id` or `e.down` after ruling out only `'pad'` must check for `'control'`.
+  The Mini [MK3]'s logo is now corner index 1 (top right), following the new corner convention
+  (0 top-left, clockwise); it was 0.
+
 ## 0.6.0
 
 * **Grid controllers** (`@slopfactory/core/grid-controller`, `docs/GRID-CONTROLLERS.md`): MIDI

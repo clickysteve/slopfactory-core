@@ -8,7 +8,17 @@
  * number, so it can be set before a device is connected and is redrawn as it was on any
  * supported device.
  */
-import { gridRgb7, type GridColour, type GridDevice, type GridEvent, type GridLedUpdate, type MidiBytes } from './types';
+import {
+  gridRgb7,
+  type GridColour,
+  type GridControlEvent,
+  type GridDevice,
+  type GridEvent,
+  type GridIdentifySession,
+  type GridLedUpdate,
+  type GridPadEvent,
+  type MidiBytes,
+} from './types';
 import { findGridPorts, type GridPortMatch, type WebMidiAccess, type WebMidiInput, type WebMidiMessageEvent, type WebMidiOutput } from './webmidi';
 
 /**
@@ -67,7 +77,9 @@ export class GridController {
   /** what the device shows, by LED number (unknown LEDs are absent) */
   private readonly sent = new Map<number, Packed>();
   /** held pads ("x,y") and controls (id), with their last event, to release on disconnect */
-  private readonly held = new Map<string, GridEvent>();
+  private readonly held = new Map<string, GridPadEvent | GridControlEvent>();
+  /** a device found but still being asked which model it is (see `GridDevice.identify`) */
+  private identifying: { m: GridPortMatch; session: GridIdentifySession; timer: ReturnType<typeof setTimeout> } | null = null;
 
   private readonly eventListeners = new Set<(e: GridEvent) => void>();
   private readonly statusListeners = new Set<(s: GridStatusInfo) => void>();
@@ -125,7 +137,10 @@ export class GridController {
     return { status: this.state, device: this.device, portName: this.match?.name ?? null, error: this.lastError };
   }
 
-  /** Pad and control presses and releases. Returns an unsubscribe function. */
+  /**
+   * Pad and control presses and releases, and pressure and position from devices that sense
+   * them. Returns an unsubscribe function.
+   */
   onEvent(fn: (e: GridEvent) => void): () => void {
     this.eventListeners.add(fn);
     return () => this.eventListeners.delete(fn);
@@ -210,6 +225,12 @@ export class GridController {
   send(bytes: MidiBytes | Uint8Array): boolean {
     const out = this.match?.output;
     if (!out) return false;
+    return this.sendTo(out, bytes);
+  }
+
+  // ---- internals --------------------------------------------------------------------------
+
+  private sendTo(out: WebMidiOutput, bytes: MidiBytes | Uint8Array): boolean {
     try {
       out.send(bytes instanceof Uint8Array ? bytes : Array.from(bytes));
       return true;
@@ -222,8 +243,6 @@ export class GridController {
       return false;
     }
   }
-
-  // ---- internals --------------------------------------------------------------------------
 
   private size(): { columns: number; rows: number } {
     const d = this.device;
@@ -283,14 +302,25 @@ export class GridController {
     for (const fn of this.messageListeners) fn(data);
     const e = this.match.device.parse(data);
     if (!e) return;
+    if (e.type === 'pressure' || e.type === 'position') {
+      for (const fn of this.eventListeners) fn(e);
+      return;
+    }
     const key = e.type === 'pad' ? `${e.x},${e.y}` : `#${e.id}`;
     if (e.down) this.held.set(key, e);
     else if (!this.held.delete(key)) return; // a release with no press (for example after a reconnect)
     for (const fn of this.eventListeners) fn(e);
   };
 
-  private alive(): boolean {
-    const m = this.match;
+  private readonly onIdentifyMidi = (event: WebMidiMessageEvent): void => {
+    const id = this.identifying;
+    if (!id || !event.data) return;
+    for (const fn of this.messageListeners) fn(event.data);
+    const device = id.session.reply(event.data);
+    if (device) this.identified(device);
+  };
+
+  private alive(m: GridPortMatch | null = this.match): boolean {
     if (!m) return false;
     let input: WebMidiInput | undefined;
     let output: WebMidiOutput | undefined;
@@ -306,6 +336,10 @@ export class GridController {
   /** Bring the connection in line with the ports: drop a lost device, take a found one. */
   private reconcile(): void {
     if (this.state === 'closed' || this.hidden || !this.started) return;
+    if (this.identifying) {
+      if (this.alive(this.identifying.m)) return;
+      this.cancelIdentify();
+    }
     if (this.match) {
       if (this.alive()) return;
       this.detach();
@@ -316,12 +350,41 @@ export class GridController {
   }
 
   private attach(m: GridPortMatch): void {
-    this.match = m;
     this.lastError = null;
     // opening is implicit on first use too; ask explicitly so a refusal shows up early
     m.input.open?.().catch(() => undefined);
     m.output.open?.().catch(() => undefined);
+    const session = m.device.identify?.();
+    if (!session) {
+      this.take(m);
+      return;
+    }
+    // ask which model this is first; keep the matched profile if no answer comes in time
+    this.identifying = { m, session, timer: setTimeout(() => this.identified(m.device), session.timeoutMs) };
+    m.input.addEventListener('midimessage', this.onIdentifyMidi);
+    for (const msg of session.messages) this.sendTo(m.output, msg);
+  }
+
+  private identified(device: GridDevice): void {
+    const id = this.identifying;
+    if (!id) return;
+    this.cancelIdentify();
+    this.take({ ...id.m, device });
+  }
+
+  private cancelIdentify(): void {
+    const id = this.identifying;
+    if (!id) return;
+    clearTimeout(id.timer);
+    id.m.input.removeEventListener('midimessage', this.onIdentifyMidi);
+    this.identifying = null;
+  }
+
+  /** Take the device over: listen, send its open messages, draw every LED. */
+  private take(m: GridPortMatch): void {
+    this.match = m;
     m.input.addEventListener('midimessage', this.onMidi);
+    m.device.reset?.();
     for (const msg of m.device.openMessages()) this.send(msg);
     this.sent.clear();
     this.flush();
@@ -330,6 +393,7 @@ export class GridController {
 
   /** Stop listening to the device; release anything held. Sends nothing (the device may be gone). */
   private detach(): void {
+    this.cancelIdentify();
     const m = this.match;
     if (!m) return;
     m.input.removeEventListener('midimessage', this.onMidi);
@@ -340,12 +404,14 @@ export class GridController {
     this.held.clear();
     for (const e of held) {
       const up: GridEvent = { ...e, down: false, velocity: 0 };
+      if (up.type === 'pad') delete up.releaseVelocity;
       for (const fn of this.eventListeners) fn(up);
     }
   }
 
   /** Hand the device back (if connected) and detach. */
   private release(): void {
+    this.cancelIdentify();
     const m = this.match;
     if (!m) return;
     if (this.alive()) for (const msg of m.device.closeMessages()) this.send(msg);

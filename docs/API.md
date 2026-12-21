@@ -164,7 +164,8 @@ Types only: `MidiPortInfo`, `MidiOutputPort`, `MidiInputPort`, `ClockSource`,
 
 ## grid-controller
 
-MIDI grid controllers over Web MIDI (Novation Launchpad Mini [MK3] first). Guide and hardware
+MIDI grid controllers over Web MIDI: every Novation Launchpad (Mini [MK3], X, Pro [MK3], Pro
+(2015), MK2, and the original Launchpad / S / Mini MK1-MK2) and the LinnStrument 128 / 200. Guide and hardware
 reference: `docs/GRID-CONTROLLERS.md`.
 
 | Export | Summary |
@@ -172,13 +173,17 @@ reference: `docs/GRID-CONTROLLERS.md`.
 | `requestGridMidiAccess({ sysex?, navigator? })` → `Promise<WebMidiAccess>`, `class GridMidiError { code: 'unsupported' \| 'insecure' \| 'denied' \| 'failed' }` | asks for MIDI with SysEx (secure context, user permission) |
 | `class GridController({ access, devices, portName?, autoFlush?, releaseOnPageHide? })` | `start()`, `close()`, `status` (`idle` \| `searching` \| `connected` \| `closed`), `device`, `info`, `onEvent(fn)`, `onStatus(fn)`, `onMessage(fn)`, `isPadDown(x, y)`, `isControlDown(id)`, `setPad(x, y, colour)`, `setControl(id, colour)`, `setGrid(rows)`, `fillPads(colour)`, `clear()`, `flush()`, `redraw()`, `send(bytes)`; finds and takes over a device, keeps LED state, sends only changes, survives unplug/replug |
 | `interface GridStatusInfo { status; device; portName; error }`, `type GridStatus` | |
-| `type GridEvent = GridPadEvent \| GridControlEvent`: `{ type: 'pad'; x; y; down; velocity }`, `{ type: 'control'; id; down; velocity }` | `x` from the left, `y` from the top; velocity 0..1 |
+| `type GridEvent = GridPadEvent \| GridControlEvent \| GridPressureEvent \| GridPositionEvent`: `{ type: 'pad'; x; y; down; velocity; releaseVelocity? }`, `{ type: 'control'; id; down; velocity }`, `{ type: 'pressure'; x; y; pressure }`, `{ type: 'position'; x; y; axis: 'x' \| 'y'; value; raw }` | `x` from the left, `y` from the top; velocity and pressure 0..1; pressure `x`/`y` are `null` for channel pressure; position only from a LinnStrument with X/Y enabled |
 | `type GridColour = string \| GridRgb \| null`, `interface GridRgb { r; g; b }`, `gridRgb(c)`, `gridRgb7(c)` | `'#rrggbb'`, `'#rgb'`, RGB 0..255 or off; 7-bit conversion |
-| `interface GridDevice`, `GridControlInfo { id; label; edge; index; input; led }`, `GridLedUpdate`, `MidiBytes`, `GridEdge` | the device profile contract (pure: bytes in, bytes out) |
-| `GRID_DEVICES`, `launchpadMiniMk3`, `miniMk3PadNote(x, y)`, `miniMk3PadFromNote(note)`, `MINI_MK3_MAX_SPECS` | supported profiles; the Mini [MK3]'s Programmer mode mapping |
+| `interface GridDevice`, `GridControlInfo { id; label; edge; index; depth?; input; led }`, `GridLedUpdate`, `MidiBytes`, `GridEdge`, `GridIdentifySession { messages; timeoutMs; reply(bytes) }` | the device profile contract (pure: bytes in, bytes out; optional `reset()` and `identify()` for stateful parsing and model queries) |
+| `gridSurfaceLayout(device)` → `GridSurface { rows; columns; cells: GridSurfaceCell[] }` | every pad and control on one rectangle, for drawing the device on screen |
+| `GRID_DEVICES`, `launchpadProMk3`, `launchpadX`, `launchpadMiniMk3`, `launchpadPro2015`, `launchpadMk2`, `launchpadLegacy`, `linnstrument`, `linnstrument128`, `linnstrument200` | supported profiles (`GRID_DEVICES` lists them all; `linnstrument` asks the instrument its size) |
+| `PRO_MK3_MAX_SPECS`, `X_MAX_SPECS`, `MINI_MK3_MAX_SPECS`, `PRO_2015_MAX_LEDS`, `MK2_MAX_LEDS`, `miniMk3PadNote(x, y)`, `miniMk3PadFromNote(note)`, `legacyLaunchpadPadNote(x, y)`, `legacyLaunchpadColour(r, g, b)` | per-model limits, mappings and colour quantisation |
+| `launchpadPadNote(x, y)`, `launchpadPadFromNote(note)`, `createLaunchpadProfile(spec)`, `LaunchpadProfileSpec`, `LaunchpadControl`, `launchpadControlRow(...)`, `mk3PortMatcher(markers, opts)` | the Programmer layout shared by the RGB Launchpads, and the factory their profiles are built with |
+| `createLinnStrument({ model?, pressure?, x?, y?, slide?, identifyTimeoutMs? })`, `LinnStrumentOptions`, `linnstrumentNrpn(channel, param, value)`, `linnstrumentColour(r, g, b)`, `LINNSTRUMENT_COLOURS` | LinnStrument User Firmware Mode profiles with chosen per-row data, NRPN builder, colour quantisation |
 | `findGridPorts(access, devices)` → `GridPortMatch[] { device; input; output; name }`, `portPairKey(name)` | supported devices on connected ports, inputs paired with outputs |
 | `interface WebMidiAccess`, `WebMidiInput`, `WebMidiOutput`, `WebMidiPort`, `WebMidiPortMap`, `WebMidiMessageEvent` | structural Web MIDI types (the browser's `MIDIAccess` fits) |
-| `LAUNCHPAD_PRODUCT`, `NOVATION_ID`, `launchpadHeader`, `launchpadProgrammerMode`, `launchpadProgrammerModeQuery`, `launchpadLedMessages`, `launchpadRgbSpec`, `launchpadPaletteSpec`, `launchpadFlashSpec`, `launchpadPulseSpec`, `launchpadTextScroll`, `launchpadStopTextScroll`, `launchpadBrightness`, `MIDI_DEVICE_INQUIRY`, `parseDeviceInquiryReply` | Novation MK3-family SysEx (Mini [MK3], X, Pro [MK3]), sent with `GridController.send` |
+| `LAUNCHPAD_PRODUCT`, `NOVATION_ID`, `launchpadHeader`, `launchpadProgrammerMode`, `launchpadProgrammerModeQuery`, `launchpadLedMessages`, `launchpadRgbSpec`, `launchpadPaletteSpec`, `launchpadFlashSpec`, `launchpadPulseSpec`, `launchpadTextScroll`, `launchpadStopTextScroll`, `launchpadBrightness`, `launchpadRgb63Messages`, `MIDI_DEVICE_INQUIRY`, `parseDeviceInquiryReply` | Novation SysEx: the MK3 family (Mini [MK3], X, Pro [MK3]) and the 6-bit RGB message of the Pro (2015) and MK2, sent with `GridController.send` |
 
 ## palette
 

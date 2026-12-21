@@ -28,7 +28,7 @@ Users today: **ANVIL** (<https://github.com/clickysteve/anvil>), **DOWNBEAT**
 | storage | `@slopfactory/core/storage` | Content-addressed sample storage (SHA-256) in IndexedDB or memory; portable project bundles. |
 | midi | `@slopfactory/core/midi` | **Interfaces only.** No shared MIDI implementation yet (see `docs/MIDI-ROADMAP.md`). |
 | kits | `@slopfactory/core/kits` | **Sample libraries and kits**: import and validation, sample metadata and storage (one copy per file, by SHA-256), kits (save, load, rename, duplicate, delete, default) with the shared kit workflow (`KitSession`), instrument roles and mapping a kit onto any application's tracks, portable `.kit.zip` files that move kits (with their audio) between browsers and applications, audition, migration helpers and bundled kits. See `docs/KITS.md`. |
-| grid-controller | `@slopfactory/core/grid-controller` | **MIDI grid controllers** over Web MIDI, starting with the Novation Launchpad Mini [MK3]: detection, connection and hot-plug, pad and button events in plain grid coordinates, RGB LED state sent as changes, device profiles that hold all hardware detail, and a hardware tester (`npm run grid-tester`). See `docs/GRID-CONTROLLERS.md`. |
+| grid-controller | `@slopfactory/core/grid-controller` | **MIDI grid controllers** over Web MIDI: every Novation Launchpad (Mini [MK3], X, Pro [MK3], Pro (2015), MK2, original / S / Mini MK1-MK2) and the LinnStrument 128 / 200: detection, connection and hot-plug, pad, button, pressure and position events in plain grid coordinates, LED state sent as changes, device profiles that hold all hardware detail, and a hardware tester (`npm run grid-tester`). See `docs/GRID-CONTROLLERS.md`. |
 | palette | `@slopfactory/core/palette` | Colour palettes for the 1-bit interfaces: colour roles (shared, plus each application's own), the style sheet, contrast checks, palette files (importable across applications), preferences, the shared presets (Atari, Dark, Amber, Green Screen, C64, Phosphor, Pink Noise, Rave, Paper) and the palette editor. Cosmetic only. |
 
 Everything is also exported from `@slopfactory/core`.
@@ -94,7 +94,7 @@ const wav = await encodeWav16(result.outputs[0].channels, result.sampleRate);
 * Module Workers for sample transformations in the background (or the synchronous runner).
 * Tested in Chromium (Playwright). Firefox and Safari support the same APIs but are not
   tested automatically.
-* Web MIDI with SysEx (Chromium browsers, Firefox) for grid controllers; Safari has no Web MIDI.
+* Web MIDI (Chromium browsers, Firefox) for grid controllers, with SysEx for the RGB Launchpads; Safari has no Web MIDI.
 
 Importing any module touches no browser global, so Core can be imported in Node, in unit
 tests and by build tools.
@@ -119,7 +119,7 @@ npm run check:dist  # rebuild and fail if dist/ differs from what is committed
 * [Kits](docs/KITS.md): the shared sample library and kit system, the portable kit format, storage, migration, bundled kits.
 * [Output engines](docs/OUTPUT-ENGINES.md): the engines found in The Good Bits, the plugin contract, the chain, and a short guide to adding an engine.
 * [Good Bits DSP](docs/GOOD-BITS-DSP.md): what is reused from The Good Bits and how its provenance is checked.
-* [Grid controllers](docs/GRID-CONTROLLERS.md): using a Launchpad (or another grid) from an application, the Launchpad Mini [MK3]'s MIDI implementation, Web MIDI permissions, hardware testing and adding devices.
+* [Grid controllers](docs/GRID-CONTROLLERS.md): using a Launchpad, a LinnStrument (or another grid) from an application, each device's MIDI implementation, Web MIDI permissions, hardware testing and adding devices.
 * [MIDI roadmap](docs/MIDI-ROADMAP.md): the MIDI audit, interfaces and plan.
 
 ## Licence

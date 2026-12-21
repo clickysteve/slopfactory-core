@@ -122,8 +122,9 @@ function connected<T extends WebMidiPort>(map: WebMidiPortMap<T>): T[] {
 }
 
 /**
- * Every supported device on the connected ports, in port order. Inputs and outputs are paired
- * by name (direction words removed), then by order among the remaining ports of that device.
+ * Every supported device on the connected ports, in the order of `devices`, then port order.
+ * Inputs and outputs are paired by name (direction words removed), then by order among the
+ * remaining ports of that device.
  */
 export function findGridPorts(access: WebMidiAccess, devices: readonly GridDevice[]): GridPortMatch[] {
   const inputs = connected(access.inputs);

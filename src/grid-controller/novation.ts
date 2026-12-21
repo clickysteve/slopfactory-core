@@ -1,23 +1,29 @@
 /**
  * Messages shared by Novation's 2019-2020 Launchpads (Launchpad Mini [MK3], Launchpad X,
  * Launchpad Pro [MK3]): the SysEx header, the Programmer / Live switch, the LED lighting
- * message and its colour specs, text scrolling and the Universal Device Inquiry.
+ * message and its colour specs, text scrolling and the Universal Device Inquiry. Also the RGB
+ * message of the 2015 Launchpads (Launchpad Pro and Launchpad MK2), which share the header.
  *
  * Every byte here is quoted from Novation's programmer's reference manuals (Launchpad Mini [MK3]
- * Programmer's Reference Manual; Launchpad Pro [MK3] Programmer's Reference Guide, 2020-04-15).
- * The only difference between the models in these messages is the product byte in the header
- * and the number of colour specs one LED message may carry. See docs/GRID-CONTROLLERS.md.
+ * Programmer's Reference Manual; Launchpad X Programmer's Reference Manual; Launchpad Pro [MK3]
+ * Programmer's Reference Guide, 2020-04-15; Launchpad Pro Programmer's Reference Guide 1.01;
+ * Launchpad MK2 Programmer's Reference Manual 1.03). Between the MK3 models the only differences
+ * in these messages are the product byte and the number of colour specs one LED message may
+ * carry. See docs/GRID-CONTROLLERS.md.
  */
 import type { MidiBytes } from './types';
 
 /** Novation's SysEx manufacturer id. */
 export const NOVATION_ID = [0x00, 0x20, 0x29] as const;
 
-/** Product bytes (the 6th header byte) of the MK3-family Launchpads. */
+/** Product bytes (the 6th header byte) of the Launchpads that take SysEx. */
 export const LAUNCHPAD_PRODUCT = {
   miniMk3: 0x0d,
   x: 0x0c,
   proMk3: 0x0e,
+  /** the original Launchpad Pro (2015) */
+  pro2015: 0x10,
+  mk2: 0x18,
 } as const;
 
 /** `F0 00 20 29 02 <product>`: the start of every SysEx message, in both directions. */
@@ -80,6 +86,25 @@ export function launchpadLedMessages(product: number, specs: readonly LaunchpadC
   return out;
 }
 
+/**
+ * RGB LED messages of the Launchpad Pro (2015) and Launchpad MK2:
+ * `<header> 0B <LED> <red> <green> <blue> [...] F7`, each channel 0..63 on the wire. Takes 7-bit
+ * (0..127) colours and scales them. Split so that no message carries more than `maxGroups`
+ * LEDs (78 on the Pro, 80 on the MK2).
+ */
+export function launchpadRgb63Messages(product: number, updates: readonly { led: number; r: number; g: number; b: number }[], maxGroups: number): MidiBytes[] {
+  const to63 = (v: number) => Math.max(0, Math.min(63, Math.round(((v & 0x7f) * 63) / 127)));
+  const out: MidiBytes[] = [];
+  const per = Math.max(1, Math.floor(maxGroups));
+  for (let i = 0; i < updates.length; i += per) {
+    const msg = [...launchpadHeader(product), 0x0b];
+    for (const u of updates.slice(i, i + per)) msg.push(u.led & 0x7f, to63(u.r), to63(u.g), to63(u.b));
+    msg.push(0xf7);
+    out.push(msg);
+  }
+  return out;
+}
+
 export interface LaunchpadTextScrollOptions {
   /** repeat until stopped (default false) */
   loop?: boolean;
@@ -90,7 +115,7 @@ export interface LaunchpadTextScrollOptions {
 }
 
 /**
- * Text scrolling (command 07) across the pads and the right-hand buttons; the top row and
+ * Text scrolling (command 07, MK3 models only) across the pads and the right-hand buttons; the top row and
  * the logo are not covered, and covered LEDs come back when the scroll ends. Only printable
  * ASCII is sent (other characters become `?`).
  */

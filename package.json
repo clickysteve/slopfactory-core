@@ -1,7 +1,7 @@
 {
   "name": "@slopfactory/core",
-  "version": "0.6.0",
-  "description": "Slop Factory Core: shared audio, sampling, DSP, output engines, rendering, WAV/ZIP export, storage, sample libraries and portable kits, colour palettes and grid controllers (Launchpad) for browser music applications.",
+  "version": "0.7.0",
+  "description": "Slop Factory Core: shared audio, sampling, DSP, output engines, rendering, WAV/ZIP export, storage, sample libraries and portable kits, colour palettes and grid controllers (Launchpad, LinnStrument) for browser music applications.",
   "type": "module",
   "license": "MIT",
   "repository": {

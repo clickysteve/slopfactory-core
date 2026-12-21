@@ -8,6 +8,7 @@ import {
   GRID_DEVICES,
   GridController,
   GridMidiError,
+  gridSurfaceLayout,
   LAUNCHPAD_PRODUCT,
   launchpadTextScroll,
   MIDI_DEVICE_INQUIRY,
@@ -24,6 +25,8 @@ const statusEl = $('#status');
 const logEl = $('#log');
 const portsEl = $('#ports');
 const surfaceEl = $('#surface');
+const profileEl = $<HTMLSelectElement>('#profile');
+const motionEl = $<HTMLInputElement>('#motion');
 
 let access: WebMidiAccess | null = null;
 let grid: GridController | null = null;
@@ -42,54 +45,67 @@ function log(line: string) {
 
 const hex = (bytes: ArrayLike<number>) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
 const css = (c: GridColour | undefined) => (c == null ? '#000' : typeof c === 'string' ? c : `rgb(${c.r},${c.g},${c.b})`);
-const device = (): GridDevice => grid?.device ?? GRID_DEVICES[0];
+/** the profiles to look for: every one, or the one picked in the list */
+const chosen = (): readonly GridDevice[] => GRID_DEVICES.filter((d) => profileEl.value === '' || d.id === profileEl.value);
+const device = (): GridDevice => grid?.device ?? chosen()[0];
+
+for (const d of GRID_DEVICES) profileEl.add(new Option(d.name, d.id));
+profileEl.onchange = () => {
+  if (!grid) buildSurface();
+};
 
 // ---- on-screen mirror -------------------------------------------------------------------
 
-function cell(row: number, col: number): HTMLElement {
-  return surfaceEl.children[row * 9 + col] as HTMLElement;
-}
+/** the mirror's elements by pad "x,y" and control "#id" */
+const cells = new Map<string, HTMLElement>();
+let builtFor: GridDevice | null = null;
 
 function buildSurface() {
   const d = device();
+  builtFor = d;
+  const layout = gridSurfaceLayout(d);
   surfaceEl.innerHTML = '';
-  for (let i = 0; i < 81; i++) {
+  cells.clear();
+  surfaceEl.style.gridTemplateColumns = `repeat(${layout.columns}, 36px)`;
+  for (const c of layout.cells) {
     const el = document.createElement('div');
-    el.className = 'blank';
-    surfaceEl.appendChild(el);
-  }
-  for (let y = 0; y < d.rows; y++) {
-    for (let x = 0; x < d.columns; x++) {
-      const el = cell(y + 1, x);
+    el.style.gridRow = String(c.row + 1);
+    el.style.gridColumn = String(c.col + 1);
+    if (c.kind === 'pad') {
       el.className = 'pad';
-      el.title = `pad x=${x} y=${y}`;
-      el.onclick = () => paintPad(x, y);
+      el.title = `pad x=${c.x} y=${c.y}`;
+      el.onclick = () => paintPad(c.x, c.y);
+      cells.set(`${c.x},${c.y}`, el);
+    } else {
+      const ctl = c.control;
+      el.className = 'ctl';
+      el.textContent = ctl.label;
+      el.title = `${ctl.id}${ctl.input ? '' : ' (LED only)'}`;
+      el.onclick = () => setCtl(ctl.id, PAINT[(PAINT.indexOf(ctls.get(ctl.id) ?? null) + 1) % PAINT.length]);
+      cells.set(`#${ctl.id}`, el);
     }
-  }
-  for (const c of d.controls) {
-    const [row, col] = c.edge === 'top' ? [0, c.index] : c.edge === 'right' ? [c.index + 1, 8] : c.edge === 'corner' ? [0, 8] : [-1, -1];
-    if (row < 0) continue;
-    const el = cell(row, col);
-    el.className = 'ctl';
-    el.textContent = c.label;
-    el.title = `${c.id}${c.input ? '' : ' (LED only)'}`;
-    el.onclick = () => setCtl(c.id, PAINT[(PAINT.indexOf(ctls.get(c.id) ?? null) + 1) % PAINT.length]);
+    surfaceEl.appendChild(el);
   }
   render();
 }
 
 function render() {
   const d = device();
+  if (d !== builtFor) {
+    buildSurface();
+    return;
+  }
   for (let y = 0; y < d.rows; y++) {
     for (let x = 0; x < d.columns; x++) {
-      const el = cell(y + 1, x);
+      const el = cells.get(`${x},${y}`);
+      if (!el) continue;
       el.style.background = css(pads.get(`${x},${y}`));
       el.classList.toggle('down', !!grid?.isPadDown(x, y));
     }
   }
   for (const c of d.controls) {
-    const [row, col] = c.edge === 'top' ? [0, c.index] : c.edge === 'right' ? [c.index + 1, 8] : [0, 8];
-    const el = cell(row, col);
+    const el = cells.get(`#${c.id}`);
+    if (!el) continue;
     el.style.background = css(ctls.get(c.id));
     el.classList.toggle('down', !!grid?.isControlDown(c.id));
   }
@@ -133,10 +149,10 @@ function stopChase() {
 function showPorts() {
   if (!access) return;
   const lines: string[] = ['MIDI ports (* = matched by a device profile):'];
-  const mark = (name: string | null) => (GRID_DEVICES.some((d) => d.matchPort(name ?? '')) ? '*' : ' ');
+  const mark = (name: string | null) => (chosen().some((d) => d.matchPort(name ?? '')) ? '*' : ' ');
   access.inputs.forEach((p) => lines.push(` ${mark(p.name)} in   ${p.name}  [${p.state}]`));
   access.outputs.forEach((p) => lines.push(` ${mark(p.name)} out  ${p.name}  [${p.state}]`));
-  const found = findGridPorts(access, GRID_DEVICES);
+  const found = findGridPorts(access, chosen());
   lines.push(`devices found: ${found.map((m) => `${m.device.name} on "${m.name}"`).join(', ') || 'none'}`);
   portsEl.textContent = lines.join('\n');
 }
@@ -155,12 +171,12 @@ async function connect() {
   access.addEventListener('statechange', showPorts);
   showPorts();
   grid?.close();
-  grid = new GridController({ access, devices: GRID_DEVICES });
+  grid = new GridController({ access, devices: chosen() });
   grid.onStatus((s) => {
     statusEl.textContent = `${s.status}${s.device ? `: ${s.device.name} on "${s.portName}"` : ''}${s.error ? ` (error: ${s.error})` : ''}`;
     statusEl.className = s.error ? 'error' : s.status;
     log(`status ${s.status}${s.device ? ` ${s.device.name}` : ''}`);
-    buildSurface();
+    render();
   });
   grid.onEvent(onGridEvent);
   grid.onMessage((b) => {
@@ -179,8 +195,16 @@ async function connect() {
 }
 
 function onGridEvent(e: GridEvent) {
+  if (e.type === 'pressure' || e.type === 'position') {
+    if (!motionEl.checked) return;
+    const where = e.x === null ? 'channel' : `pad x=${e.x} y=${e.y}`;
+    if (e.type === 'pressure') log(`pressure ${where} ${e.pressure.toFixed(3)}`);
+    else log(`position ${where} ${e.axis}=${e.value.toFixed(3)} (raw ${e.raw})`);
+    return;
+  }
   const where = e.type === 'pad' ? `pad x=${e.x} y=${e.y}` : `control ${e.id}`;
-  log(`${e.down ? 'down' : 'up  '} ${where} velocity=${e.velocity.toFixed(3)}`);
+  const release = e.type === 'pad' && e.releaseVelocity !== undefined ? ` release=${e.releaseVelocity.toFixed(3)}` : '';
+  log(`${e.down ? 'down' : 'up  '} ${where} velocity=${e.velocity.toFixed(3)}${release}`);
   if (e.type === 'pad') {
     if (mode === 'echo') {
       if (e.down) grid?.setPad(e.x, e.y, '#ffffff');
@@ -199,7 +223,7 @@ $('#close').onclick = () => {
   stopChase();
   grid?.close();
   grid = null;
-  statusEl.textContent = 'closed (device handed back to Live mode)';
+  statusEl.textContent = 'closed (device handed back)';
   statusEl.className = '';
 };
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
@@ -211,16 +235,18 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
 $('#corners').onclick = () => {
   stopChase();
   // top-left red, top-right green, bottom-left blue, bottom-right white
-  forEachPad((x, y) => (x === 0 && y === 0 ? '#ff0000' : x === 7 && y === 0 ? '#00ff00' : x === 0 && y === 7 ? '#0000ff' : x === 7 && y === 7 ? '#ffffff' : null));
+  const { columns: w, rows: h } = device();
+  forEachPad((x, y) => (x === 0 && y === 0 ? '#ff0000' : x === w - 1 && y === 0 ? '#00ff00' : x === 0 && y === h - 1 ? '#0000ff' : x === w - 1 && y === h - 1 ? '#ffffff' : null));
 };
 $('#rows').onclick = () => {
   stopChase();
-  // each row y lights y+1 pads from the left: row 0 (top) one pad, row 7 (bottom) the whole row
+  // each row y lights y+1 pads from the left: row 0 (top) one pad, row 7 (bottom) eight
   forEachPad((x, y) => (x <= y ? hsl(y * 45) : null));
 };
 $('#rainbow').onclick = () => {
   stopChase();
-  forEachPad((x, y) => hsl(((x + y) / 14) * 300));
+  const { columns: w, rows: h } = device();
+  forEachPad((x, y) => hsl(((x + y) / (w + h - 2)) * 300));
 };
 $('#white').onclick = () => {
   stopChase();
@@ -248,7 +274,9 @@ $('#chase').onclick = () => {
   const step = () => {
     frame++;
     frames++;
-    forEachPad((x, y) => ((x + y * 8) === frame % 64 ? '#ffffff' : (x + y * 8) === (frame - 1) % 64 ? '#404040' : null));
+    const { columns: w, rows: h } = device();
+    const n = w * h;
+    forEachPad((x, y) => (x + y * w === frame % n ? '#ffffff' : x + y * w === (frame - 1) % n ? '#404040' : null));
     const now = performance.now();
     if (now - last > 2000) {
       log(`chase: ${((frames * 1000) / (now - last)).toFixed(1)} full-grid updates/s requested`);
@@ -261,11 +289,22 @@ $('#chase').onclick = () => {
 };
 $('#clear').onclick = clearAll;
 $('#scroll').onclick = () => {
-  const ok = grid?.send(launchpadTextScroll(LAUNCHPAD_PRODUCT.miniMk3, 'SLOP FACTORY', { speed: 12, colour: 37 }));
+  const product = SCROLL_PRODUCT[grid?.device?.id ?? ''];
+  if (product === undefined) {
+    log('text scroll: only the Launchpad Mini MK3, X and Pro MK3 have it');
+    return;
+  }
+  const ok = grid?.send(launchpadTextScroll(product, 'SLOP FACTORY', { speed: 12, colour: 37 }));
   log(ok ? 'text scroll sent' : 'not connected');
 };
 $('#inquiry').onclick = () => log(grid?.send(MIDI_DEVICE_INQUIRY) ? 'device inquiry sent' : 'not connected');
 $('#redraw').onclick = () => grid?.redraw();
+
+const SCROLL_PRODUCT: Record<string, number> = {
+  'novation.launchpad-mini-mk3': LAUNCHPAD_PRODUCT.miniMk3,
+  'novation.launchpad-x': LAUNCHPAD_PRODUCT.x,
+  'novation.launchpad-pro-mk3': LAUNCHPAD_PRODUCT.proMk3,
+};
 
 function hsl(h: number): GridColour {
   const f = (n: number) => {

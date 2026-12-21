@@ -59,6 +59,8 @@ export declare class GridController {
     private readonly sent;
     /** held pads ("x,y") and controls (id), with their last event, to release on disconnect */
     private readonly held;
+    /** a device found but still being asked which model it is (see `GridDevice.identify`) */
+    private identifying;
     private readonly eventListeners;
     private readonly statusListeners;
     private readonly messageListeners;
@@ -71,7 +73,10 @@ export declare class GridController {
     /** The connected device's profile, or null. */
     get device(): GridDevice | null;
     get info(): GridStatusInfo;
-    /** Pad and control presses and releases. Returns an unsubscribe function. */
+    /**
+     * Pad and control presses and releases, and pressure and position from devices that sense
+     * them. Returns an unsubscribe function.
+     */
     onEvent(fn: (e: GridEvent) => void): () => void;
     /** Status changes (connected, disconnected, ...). Returns an unsubscribe function. */
     onStatus(fn: (s: GridStatusInfo) => void): () => void;
@@ -100,6 +105,7 @@ export declare class GridController {
      * Returns false when no device is connected or sending failed.
      */
     send(bytes: MidiBytes | Uint8Array): boolean;
+    private sendTo;
     private size;
     private changed;
     private diff;
@@ -107,10 +113,15 @@ export declare class GridController {
     private readonly onPageHide;
     private readonly onPageShow;
     private readonly onMidi;
+    private readonly onIdentifyMidi;
     private alive;
     /** Bring the connection in line with the ports: drop a lost device, take a found one. */
     private reconcile;
     private attach;
+    private identified;
+    private cancelIdentify;
+    /** Take the device over: listen, send its open messages, draw every LED. */
+    private take;
     /** Stop listening to the device; release anything held. Sends nothing (the device may be gone). */
     private detach;
     /** Hand the device back (if connected) and detach. */

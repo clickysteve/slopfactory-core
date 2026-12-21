@@ -15,11 +15,10 @@
       #status.connected { border-color: #3c6; color: #6e8; }
       #status.error { border-color: #c33; color: #f77; }
       .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
-      #surface { display: grid; grid-template-columns: repeat(9, 36px); grid-auto-rows: 36px; gap: 4px; }
+      #surface { display: grid; grid-auto-rows: 36px; gap: 4px; }
       #surface div { border: 1px solid #333; border-radius: 4px; background: #000; font-size: 9px; color: #888; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; user-select: none; cursor: pointer; }
       #surface div.ctl { border-radius: 10px; }
       #surface div.down { outline: 2px solid #fff; outline-offset: 1px; }
-      #surface div.blank { visibility: hidden; }
       #log { width: 420px; height: 360px; overflow: auto; border: 1px solid #333; padding: 4px; white-space: pre; font-size: 12px; }
       #ports { font-size: 12px; white-space: pre; color: #aaa; }
       fieldset { border: 1px solid #333; margin: 8px 0; }
@@ -29,12 +28,15 @@
   <body>
     <h1>Grid controller tester <small>(@slopfactory/core/grid-controller)</small></h1>
     <p>
-      Plug in a supported controller (Launchpad Mini MK3), click Connect and allow MIDI with
-      SysEx. Close other software that drives the Launchpad (a DAW, Novation Components) first.
-      Hardware checklist: <code>docs/GRID-CONTROLLERS.md</code>, section 9.
+      Plug in a supported controller (any Launchpad, or a LinnStrument 128 or 200), click Connect
+      and allow MIDI with SysEx. Close other software that drives the device (a DAW, Novation
+      Components, the LinnStrument editor) first.
+      Hardware checklist: <code>docs/GRID-CONTROLLERS.md</code>, section 15.
     </p>
+    <label>Profile <select id="profile"><option value="">Any supported device</option></select></label>
     <button id="connect">Connect</button>
-    <button id="close">Close (hand back to Live mode)</button>
+    <button id="close">Close (hand the device back)</button>
+    <label><input type="checkbox" id="motion" /> log pressure and position</label>
     <div id="status">not connected</div>
 
     <fieldset>
@@ -49,14 +51,14 @@
       <button id="rows">Rows / columns</button>
       <button id="rainbow">Rainbow</button>
       <button id="white">All white</button>
-      <button id="controls">Controls + logo</button>
+      <button id="controls">Controls + logo / side LED</button>
       <button id="levels">7-bit levels</button>
       <button id="chase">Chase (refresh rate)</button>
       <button id="clear">Clear</button>
     </fieldset>
     <fieldset>
-      <legend>Launchpad extras (raw messages)</legend>
-      <button id="scroll">Scroll text</button>
+      <legend>Extras (raw messages)</legend>
+      <button id="scroll">Scroll text (Launchpad MK3 models)</button>
       <button id="inquiry">Device inquiry (firmware)</button>
       <button id="redraw">Redraw</button>
     </fieldset>

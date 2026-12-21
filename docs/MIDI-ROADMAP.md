@@ -5,7 +5,7 @@ should converge on, and a migration roadmap. **Nothing in this document is imple
 shared code yet.** The interfaces exist as TypeScript types in `src/midi/interfaces.ts`
 so later work has a fixed contract; no Core module implements them.
 
-**Grid controllers** (Core 0.6.0) are a separate, implemented module,
+**Grid controllers** (Core 0.6.0, every Launchpad and the LinnStrument from 0.7.0) are a separate, implemented module,
 `@slopfactory/core/grid-controller` (`docs/GRID-CONTROLLERS.md`). It contains its own minimal Web
 MIDI access and port matching for controllers only; when step 2 below (`midi/access`) exists,
 the controller can take its ports from it.

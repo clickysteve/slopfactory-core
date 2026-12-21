@@ -28,8 +28,17 @@ export interface GridControlInfo {
     /** the label printed on the hardware */
     label: string;
     edge: GridEdge;
-    /** position along its edge: 0 = leftmost (top/bottom edges) or topmost (left/right edges) */
+    /**
+     * position along its edge, counted in grid cells: 0 = over the first grid column (top/bottom
+     * edges) or beside the first grid row (left/right edges). For `'corner'`: 0 top-left,
+     * 1 top-right, 2 bottom-right, 3 bottom-left.
+     */
     index: number;
+    /**
+     * how far out from the grid, for edges with more than one row of buttons: 0 (or absent) =
+     * next to the grid, 1 = the row beyond that (the Launchpad Pro [MK3]'s lowest row)
+     */
+    depth?: number;
     /** sends press/release events */
     input: boolean;
     /** has an LED that `setControl` can light */
@@ -44,6 +53,8 @@ export interface GridPadEvent {
     down: boolean;
     /** 0..1; 0 on release. Devices without velocity-sensitive pads send 1 on every press. */
     velocity: number;
+    /** on release, from devices that measure it (LinnStrument): 0..1, 1 = lifted instantly */
+    releaseVelocity?: number;
 }
 /** A press or release of a control outside the grid. */
 export interface GridControlEvent {
@@ -53,7 +64,36 @@ export interface GridControlEvent {
     /** 0..1; 0 on release */
     velocity: number;
 }
-export type GridEvent = GridPadEvent | GridControlEvent;
+/**
+ * Pressure (aftertouch) on a held pad, from pressure-sensitive devices. `x` and `y` are null for
+ * channel pressure, which a device sends as one value for all held pads (the Launchpad X and
+ * Pro models can be set to either kind on the device itself).
+ */
+export interface GridPressureEvent {
+    type: 'pressure';
+    x: number | null;
+    y: number | null;
+    /** 0..1 */
+    pressure: number;
+}
+/**
+ * A finger's position within a held pad, from devices that sense it (LinnStrument, when its
+ * profile asks for X or Y). `axis: 'x'` is left-right, `'y'` is bottom-top.
+ */
+export interface GridPositionEvent {
+    type: 'position';
+    x: number;
+    y: number;
+    axis: 'x' | 'y';
+    /**
+     * about 0..1 across the pad (0 = left or bottom edge). Derived from the device's calibration,
+     * so it can stray a little outside 0..1, more so while a finger slides into the next pad.
+     */
+    value: number;
+    /** the device's own number (LinnStrument: X 0..~4265 across the whole surface, Y 0..127) */
+    raw: number;
+}
+export type GridEvent = GridPadEvent | GridControlEvent | GridPressureEvent | GridPositionEvent;
 /** One raw MIDI message: a short message or a whole SysEx message (F0 .. F7). */
 export type MidiBytes = number[];
 /** One LED to change, addressed by the device's own LED number, with a 7-bit colour. */
@@ -62,6 +102,18 @@ export interface GridLedUpdate {
     r: number;
     g: number;
     b: number;
+}
+/**
+ * One attempt to tell which model is connected, for devices that share a port name across
+ * models (LinnStrument 128 and 200). Created fresh for every connection.
+ */
+export interface GridIdentifySession {
+    /** queries to send */
+    messages: MidiBytes[];
+    /** give up after this long and keep the profile that matched the port */
+    timeoutMs: number;
+    /** each incoming message until it returns a profile; null = not the answer (yet) */
+    reply(bytes: ArrayLike<number>): GridDevice | null;
 }
 /**
  * A device profile: everything specific to one controller model, as pure functions (bytes in,
@@ -85,8 +137,18 @@ export interface GridDevice {
     openMessages(): MidiBytes[];
     /** messages that hand the device back (sent on `close()`, never on disconnect) */
     closeMessages(): MidiBytes[];
-    /** an incoming message as a grid event, or null if it is not one */
+    /**
+     * an incoming message as a grid event, or null if it is not one. May keep state between
+     * messages (values split over several messages); `reset` clears it.
+     */
     parse(bytes: ArrayLike<number>): GridEvent | null;
+    /** forget any state `parse` keeps; called on every connection, before `openMessages` */
+    reset?(): void;
+    /**
+     * ask the device which model it is, before taking it over; the controller then uses the
+     * profile the reply names (see `GridIdentifySession`)
+     */
+    identify?(): GridIdentifySession;
     /** the LED number of a pad, or -1 outside the grid */
     padLed(x: number, y: number): number;
     /** the LED number of a control, or -1 if it has no LED */

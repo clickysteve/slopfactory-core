@@ -73,8 +73,9 @@ export interface GridPortMatch {
 /** Port name with direction words removed, so an input and its output compare equal. */
 export declare function portPairKey(name: string): string;
 /**
- * Every supported device on the connected ports, in port order. Inputs and outputs are paired
- * by name (direction words removed), then by order among the remaining ports of that device.
+ * Every supported device on the connected ports, in the order of `devices`, then port order.
+ * Inputs and outputs are paired by name (direction words removed), then by order among the
+ * remaining ports of that device.
  */
 export declare function findGridPorts(access: WebMidiAccess, devices: readonly GridDevice[]): GridPortMatch[];
 export {};
