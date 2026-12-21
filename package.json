@@ -1,7 +1,7 @@
 {
   "name": "@slopfactory/core",
-  "version": "0.5.0",
-  "description": "Slop Factory Core: shared audio, sampling, DSP, output engines, rendering, WAV/ZIP export, storage, sample libraries and portable kits, and colour palettes for browser music applications.",
+  "version": "0.6.0",
+  "description": "Slop Factory Core: shared audio, sampling, DSP, output engines, rendering, WAV/ZIP export, storage, sample libraries and portable kits, colour palettes and grid controllers (Launchpad) for browser music applications.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -67,6 +67,10 @@
       "types": "./dist/types/kits/index.d.ts",
       "import": "./dist/kits.js"
     },
+    "./grid-controller": {
+      "types": "./dist/types/grid-controller/index.d.ts",
+      "import": "./dist/grid-controller.js"
+    },
     "./output-fx-worklet.js": "./dist/output-fx-worklet.js",
     "./chain-worklet.js": "./dist/chain-worklet.js",
     "./engines.standalone.js": "./dist/engines.standalone.js",
@@ -81,7 +85,8 @@
     "test:e2e": "npm run build:e2e && playwright test",
     "check:dist": "node scripts/build.mjs && git diff --exit-code -- dist",
     "verify": "npm run typecheck && npm test && npm run build && npm run test:e2e",
-    "build:e2e": "node e2e/harness/link.mjs && vite build --config e2e/harness/vite.config.ts"
+    "build:e2e": "node e2e/harness/link.mjs && vite build --config e2e/harness/vite.config.ts",
+    "grid-tester": "vite tools/grid-tester"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",

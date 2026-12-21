@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.0
+
+* **Grid controllers** (`@slopfactory/core/grid-controller`, `docs/GRID-CONTROLLERS.md`): MIDI
+  grid controllers over Web MIDI, starting with the Novation Launchpad Mini [MK3].
+  * `requestGridMidiAccess()`: MIDI access with SysEx, failures as `GridMidiError` codes
+    (`unsupported`, `insecure`, `denied`, `failed`).
+  * `GridController`: finds a supported device (`findGridPorts` pairs its input and output ports
+    by name), takes it over (Programmer mode), emits pad and control events in grid coordinates
+    (`x` from the left, `y` from the top), keeps RGB LED state by position and sends only
+    changes, batched per microtask. Unplugging releases held pads; replugging takes the device
+    over again and redraws. `close()` and page hide hand the device back (LEDs off, Live mode).
+  * Device profiles (`GridDevice`) hold every hardware detail as pure functions;
+    `launchpadMiniMk3` is the first (`GRID_DEVICES`). Novation MK3-family SysEx builders
+    (`novation.ts`) are shared with the Launchpad X and Pro [MK3].
+  * Every message is checked against the worked examples in Novation's Programmer's Reference
+    Manual. A hardware tester page (`npm run grid-tester`) and a checklist for a real device are
+    included; the hardware checks have not been run yet.
+
 ## 0.5.0
 
 * **Kits and sample libraries** (`@slopfactory/core/kits`, `docs/KITS.md`): one sample and kit

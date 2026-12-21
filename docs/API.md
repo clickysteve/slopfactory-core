@@ -162,6 +162,24 @@ Types only: `MidiPortInfo`, `MidiOutputPort`, `MidiInputPort`, `ClockSource`,
 `ClockFollower`, `LearnableParameter`, `ParameterRegistry`, `LearnMapping`. No implementation
 (see `docs/MIDI-ROADMAP.md`).
 
+## grid-controller
+
+MIDI grid controllers over Web MIDI (Novation Launchpad Mini [MK3] first). Guide and hardware
+reference: `docs/GRID-CONTROLLERS.md`.
+
+| Export | Summary |
+|---|---|
+| `requestGridMidiAccess({ sysex?, navigator? })` → `Promise<WebMidiAccess>`, `class GridMidiError { code: 'unsupported' \| 'insecure' \| 'denied' \| 'failed' }` | asks for MIDI with SysEx (secure context, user permission) |
+| `class GridController({ access, devices, portName?, autoFlush?, releaseOnPageHide? })` | `start()`, `close()`, `status` (`idle` \| `searching` \| `connected` \| `closed`), `device`, `info`, `onEvent(fn)`, `onStatus(fn)`, `onMessage(fn)`, `isPadDown(x, y)`, `isControlDown(id)`, `setPad(x, y, colour)`, `setControl(id, colour)`, `setGrid(rows)`, `fillPads(colour)`, `clear()`, `flush()`, `redraw()`, `send(bytes)`; finds and takes over a device, keeps LED state, sends only changes, survives unplug/replug |
+| `interface GridStatusInfo { status; device; portName; error }`, `type GridStatus` | |
+| `type GridEvent = GridPadEvent \| GridControlEvent`: `{ type: 'pad'; x; y; down; velocity }`, `{ type: 'control'; id; down; velocity }` | `x` from the left, `y` from the top; velocity 0..1 |
+| `type GridColour = string \| GridRgb \| null`, `interface GridRgb { r; g; b }`, `gridRgb(c)`, `gridRgb7(c)` | `'#rrggbb'`, `'#rgb'`, RGB 0..255 or off; 7-bit conversion |
+| `interface GridDevice`, `GridControlInfo { id; label; edge; index; input; led }`, `GridLedUpdate`, `MidiBytes`, `GridEdge` | the device profile contract (pure: bytes in, bytes out) |
+| `GRID_DEVICES`, `launchpadMiniMk3`, `miniMk3PadNote(x, y)`, `miniMk3PadFromNote(note)`, `MINI_MK3_MAX_SPECS` | supported profiles; the Mini [MK3]'s Programmer mode mapping |
+| `findGridPorts(access, devices)` → `GridPortMatch[] { device; input; output; name }`, `portPairKey(name)` | supported devices on connected ports, inputs paired with outputs |
+| `interface WebMidiAccess`, `WebMidiInput`, `WebMidiOutput`, `WebMidiPort`, `WebMidiPortMap`, `WebMidiMessageEvent` | structural Web MIDI types (the browser's `MIDIAccess` fits) |
+| `LAUNCHPAD_PRODUCT`, `NOVATION_ID`, `launchpadHeader`, `launchpadProgrammerMode`, `launchpadProgrammerModeQuery`, `launchpadLedMessages`, `launchpadRgbSpec`, `launchpadPaletteSpec`, `launchpadFlashSpec`, `launchpadPulseSpec`, `launchpadTextScroll`, `launchpadStopTextScroll`, `launchpadBrightness`, `MIDI_DEVICE_INQUIRY`, `parseDeviceInquiryReply` | Novation MK3-family SysEx (Mini [MK3], X, Pro [MK3]), sent with `GridController.send` |
+
 ## palette
 
 Colour palettes: a cosmetic layer over CSS custom properties. An application declares its roles;
